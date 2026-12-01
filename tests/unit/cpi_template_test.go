@@ -25,6 +25,30 @@ func TestCPITemplateRenderedDaemonset(t *testing.T) {
 		args args
 	}{
 		{
+			name: "Kubernetes 1.38",
+			args: args{
+				values:        map[string]string{},
+				kubeVersion:   "1.38",
+				namespace:     "cpitest",
+				releaseName:   "cpitest",
+				chartRelPath:  cpiChart,
+				expectedImage: "rancher/mirrored-cloud-provider-vsphere:v1.38.0",
+			},
+		},
+		{
+			name: "Kubernetes 1.38 Prime",
+			args: args{
+				values: map[string]string{
+					"global.prime.enabled": "true",
+				},
+				kubeVersion:   "1.38",
+				namespace:     "cpitest",
+				releaseName:   "cpitest",
+				chartRelPath:  cpiChart,
+				expectedImage: "rancher/hardened-cloud-provider-vsphere:v1.38.0-build20261218",
+			},
+		},
+		{
 			name: "Kubernetes 1.37",
 			args: args{
 				values:        map[string]string{},
