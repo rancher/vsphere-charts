@@ -1,4 +1,4 @@
-name: "Updatecli: CSI and CPI Prime Tags"
+name: "Updatecli: CSI images and CPI Prime tags"
 
 on:
   schedule:

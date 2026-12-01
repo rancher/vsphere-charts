@@ -1,110 +1,84 @@
-name: "Update Rancher vSphere CSI prime tags"
+{{- $images := list
+  (dict "id" "csiDriver" "upstream" "csi-vsphere/driver" "prime" "vsphere-csi-driver" "keys" (list "$.csiController.image.tag" "$.csiNode.image.tag") "primeKeys" (list "$.csiController.image.primeTag" "$.csiNode.image.primeTag") "testRepo" "cloud-provider-vsphere-csi-release-driver" "testBlocks" (list "Node" "Controller"))
+  (dict "id" "csiAttacher" "upstream" "sig-storage/csi-attacher" "prime" "csi-attacher" "keys" (list "$.csiController.image.csiAttacher.tag") "primeKeys" (list "$.csiController.image.csiAttacher.primeTag") "testRepo" "sig-storage-csi-attacher" "testBlocks" (list "Controller"))
+  (dict "id" "csiResizer" "upstream" "sig-storage/csi-resizer" "prime" "csi-resizer" "keys" (list "$.csiController.image.csiResizer.tag") "primeKeys" (list "$.csiController.image.csiResizer.primeTag"))
+  (dict "id" "livenessProbe" "upstream" "sig-storage/livenessprobe" "prime" "livenessprobe" "keys" (list "$.csiController.image.livenessProbe.tag" "$.csiNode.image.livenessProbe.tag") "primeKeys" (list "$.csiController.image.livenessProbe.primeTag" "$.csiNode.image.livenessProbe.primeTag") "testRepo" "sig-storage-livenessprobe" "testBlocks" (list "Node" "Controller"))
+  (dict "id" "vsphereSyncer" "upstream" "csi-vsphere/syncer" "prime" "vsphere-csi-syncer" "keys" (list "$.csiController.image.vsphereSyncer.tag") "primeKeys" (list "$.csiController.image.vsphereSyncer.primeTag") "testRepo" "cloud-provider-vsphere-csi-release-syncer" "testBlocks" (list "Controller"))
+  (dict "id" "csiProvisioner" "upstream" "sig-storage/csi-provisioner" "prime" "csi-provisioner" "keys" (list "$.csiController.image.csiProvisioner.tag") "primeKeys" (list "$.csiController.image.csiProvisioner.primeTag") "testRepo" "sig-storage-csi-provisioner" "testBlocks" (list "Controller"))
+  (dict "id" "csiSnapshotter" "upstream" "sig-storage/csi-snapshotter" "prime" "csi-snapshotter" "keys" (list "$.csiController.image.csiSnapshotter.tag") "primeKeys" (list "$.csiController.image.csiSnapshotter.primeTag"))
+  (dict "id" "nodeDriverRegistrar" "upstream" "sig-storage/csi-node-driver-registrar" "prime" "csi-node-driver-registrar" "keys" (list "$.csiNode.image.nodeDriverRegistrar.tag") "primeKeys" (list "$.csiNode.image.nodeDriverRegistrar.primeTag") "testRepo" "sig-storage-csi-node-driver-registrar" "testBlocks" (list "Node"))
+}}
+name: "Update Rancher vSphere CSI images"
 
 sources:
-  csiDriverPrime:
-    name: Get latest hardened vSphere CSI driver tag
-    kind: dockerimage
+  upstreamRelease:
+    name: Get latest vSphere CSI driver release
+    kind: githubrelease
     spec:
-      image: '{{ .images.primeRegistryRepo }}/hardened-vsphere-csi-driver'
-      tagfilter: '^{{ source "csiDriverVersion" }}-build[0-9]+$'
+      owner: kubernetes-sigs
+      repository: vsphere-csi-driver
+      token: '{{ requiredEnv .github.token }}'
+      typefilter:
+        release: true
+        draft: false
+        prerelease: false
       versionfilter:
         kind: semver
-        pattern: ">=0.0.0-0"
+        pattern: '>=0.0.0'
 
-  csiDriverVersion:
-    name: Extract vSphere CSI driver version from the mirrored driver tag
-    kind: yaml
-    scmid: default
+{{- range $image := $images }}
+  {{ $image.id }}Version:
+    name: Get {{ $image.id }} tag from the upstream manifest
+    kind: file
     spec:
-      file: charts/rancher-vsphere-csi/values.yaml
-      engine: yamlpath
-      key: $.csiController.image.tag
+      file: 'https://raw.githubusercontent.com/kubernetes-sigs/vsphere-csi-driver/{{ source "upstreamRelease" }}/manifests/vanilla/vsphere-csi-driver.yaml'
+      matchpattern: 'registry\.k8s\.io/{{ $image.upstream }}:(v[0-9]+\.[0-9]+\.[0-9]+)'
+    transformers:
+      - findsubmatch:
+          pattern: 'registry\.k8s\.io/{{ $image.upstream }}:(v[0-9]+\.[0-9]+\.[0-9]+)'
+          captureindex: 1
 
-  csiAttacherVersion:
-    name: Extract CSI attacher version from the mirrored driver manifest
-    kind: yaml
-    scmid: default
+  {{ $image.id }}Prime:
+    name: Get latest hardened {{ $image.id }} tag
+    kind: dockerimage
     spec:
-      file: charts/rancher-vsphere-csi/values.yaml
-      engine: yamlpath
-      key: $.csiController.image.csiAttacher.tag
+      image: '{{ $.images.primeRegistryRepo }}/hardened-{{ $image.prime }}'
+      tagfilter: '^v[0-9]+\.[0-9]+\.[0-9]+-build[0-9]+$'
+      versionfilter:
+        kind: semver
+        pattern: '>=0.0.0-0'
+{{- end }}
 
-  csiResizerVersion:
-    name: Extract CSI resizer version from the mirrored driver manifest
-    kind: yaml
-    scmid: default
-    spec:
-      file: charts/rancher-vsphere-csi/values.yaml
-      engine: yamlpath
-      key: $.csiController.image.csiResizer.tag
-
-  livenessProbeVersion:
-    name: Extract livenessprobe version from the mirrored driver manifest
-    kind: yaml
-    scmid: default
-    spec:
-      file: charts/rancher-vsphere-csi/values.yaml
-      engine: yamlpath
-      key: $.csiController.image.livenessProbe.tag
-
-  vsphereSyncerVersion:
-    name: Extract vSphere CSI syncer version from the mirrored driver manifest
-    kind: yaml
-    scmid: default
-    spec:
-      file: charts/rancher-vsphere-csi/values.yaml
-      engine: yamlpath
-      key: $.csiController.image.vsphereSyncer.tag
-
-  csiProvisionerVersion:
-    name: Extract CSI provisioner version from the mirrored driver manifest
-    kind: yaml
-    scmid: default
-    spec:
-      file: charts/rancher-vsphere-csi/values.yaml
-      engine: yamlpath
-      key: $.csiController.image.csiProvisioner.tag
-
-  csiSnapshotterVersion:
-    name: Extract CSI snapshotter version from the mirrored driver manifest
-    kind: yaml
-    scmid: default
-    spec:
-      file: charts/rancher-vsphere-csi/values.yaml
-      engine: yamlpath
-      key: $.csiController.image.csiSnapshotter.tag
-
-  nodeDriverRegistrarVersion:
-    name: Extract CSI node-driver-registrar version from the mirrored driver manifest
-    kind: yaml
-    scmid: default
-    spec:
-      file: charts/rancher-vsphere-csi/values.yaml
-      engine: yamlpath
-      key: $.csiNode.image.nodeDriverRegistrar.tag
-
-  # Bump the -rancherX suffix when primeTags are updated to a newer -buildXXXX version
   csiChartVersion:
-    name: Calculate CSI chart version for the Prime tag update
+    name: Calculate CSI chart version
     kind: shell
     scmid: default
     spec:
       command: |
+        set -eu
         chart_version="$(awk '/^version:/ { print $2; exit }' charts/rancher-vsphere-csi/Chart.yaml)"
         chart_driver_version="${chart_version%-rancher*}"
         chart_revision="${chart_version##*-rancher}"
-        set -- $(awk '/primeTag:/ { print $2 }' charts/rancher-vsphere-csi/values.yaml)
-
+        upstream_version='{{ source "upstreamRelease" }}'
+        upstream_version="${upstream_version#v}"
         case "$chart_version" in
-          "$chart_driver_version"-rancher[0-9]*) ;;
+          "$chart_driver_version"-rancher*) ;;
           *) echo "unexpected CSI chart version: $chart_version" >&2; exit 1 ;;
         esac
+        case "$chart_revision" in
+          ''|*[!0-9]*) echo "unexpected CSI chart revision: $chart_revision" >&2; exit 1 ;;
+        esac
 
+        if [ "$chart_driver_version" != "$upstream_version" ]; then
+          printf '%s-rancher1\n' "$upstream_version"
+          exit 0
+        fi
+
+        set -- $(awk '/^versionOverrides:/ { exit } /primeTag:/ { print $2 }' charts/rancher-vsphere-csi/values.yaml)
         if [ "$#" -ne 10 ]; then
           echo "expected 10 CSI Prime image tags, found $#" >&2
           exit 1
         fi
-
         if [ "$1" = '{{ source "csiDriverPrime" }}' ] && \
           [ "$2" = '{{ source "csiAttacherPrime" }}' ] && \
           [ "$3" = '{{ source "csiResizerPrime" }}' ] && \
@@ -115,230 +89,120 @@ sources:
           [ "$8" = '{{ source "csiDriverPrime" }}' ] && \
           [ "$9" = '{{ source "nodeDriverRegistrarPrime" }}' ] && \
           [ "${10}" = '{{ source "livenessProbePrime" }}' ]; then
-          printf '%s\n' "$chart_version"
-        else
-          printf '%s-rancher%s\n' "$chart_driver_version" "$((chart_revision + 1))"
+          set -- $(awk '/^versionOverrides:/ { exit } /^[[:space:]]+tag:/ { print $2 }' charts/rancher-vsphere-csi/values.yaml)
+          if [ "$#" -ne 10 ]; then
+            echo "expected 10 CSI image tags, found $#" >&2
+            exit 1
+          fi
+          if [ "$1" = '{{ source "csiDriverVersion" }}' ] && \
+            [ "$2" = '{{ source "csiAttacherVersion" }}' ] && \
+            [ "$3" = '{{ source "csiResizerVersion" }}' ] && \
+            [ "$4" = '{{ source "livenessProbeVersion" }}' ] && \
+            [ "$5" = '{{ source "vsphereSyncerVersion" }}' ] && \
+            [ "$6" = '{{ source "csiProvisionerVersion" }}' ] && \
+            [ "$7" = '{{ source "csiSnapshotterVersion" }}' ] && \
+            [ "$8" = '{{ source "csiDriverVersion" }}' ] && \
+            [ "$9" = '{{ source "nodeDriverRegistrarVersion" }}' ] && \
+            [ "${10}" = '{{ source "livenessProbeVersion" }}' ]; then
+            printf '%s\n' "$chart_version"
+            exit 0
+          fi
         fi
-
-  csiAttacherPrime:
-    name: Get latest hardened CSI attacher tag
-    kind: dockerimage
-    spec:
-      image: '{{ .images.primeRegistryRepo }}/hardened-csi-attacher'
-      tagfilter: '^{{ source "csiAttacherVersion" }}-build[0-9]+$'
-      versionfilter:
-        kind: semver
-        pattern: ">=0.0.0-0"
-
-  csiResizerPrime:
-    name: Get latest hardened CSI resizer tag
-    kind: dockerimage
-    spec:
-      image: '{{ .images.primeRegistryRepo }}/hardened-csi-resizer'
-      tagfilter: '^{{ source "csiResizerVersion" }}-build[0-9]+$'
-      versionfilter:
-        kind: semver
-        pattern: ">=0.0.0-0"
-
-  livenessProbePrime:
-    name: Get latest hardened livenessprobe tag
-    kind: dockerimage
-    spec:
-      image: '{{ .images.primeRegistryRepo }}/hardened-livenessprobe'
-      tagfilter: '^{{ source "livenessProbeVersion" }}-build[0-9]+$'
-      versionfilter:
-        kind: semver
-        pattern: ">=0.0.0-0"
-
-  vsphereSyncerPrime:
-    name: Get latest hardened vSphere CSI syncer tag
-    kind: dockerimage
-    spec:
-      image: '{{ .images.primeRegistryRepo }}/hardened-vsphere-csi-syncer'
-      tagfilter: '^{{ source "vsphereSyncerVersion" }}-build[0-9]+$'
-      versionfilter:
-        kind: semver
-        pattern: ">=0.0.0-0"
-
-  csiProvisionerPrime:
-    name: Get latest hardened CSI provisioner tag
-    kind: dockerimage
-    spec:
-      image: '{{ .images.primeRegistryRepo }}/hardened-csi-provisioner'
-      tagfilter: '^{{ source "csiProvisionerVersion" }}-build[0-9]+$'
-      versionfilter:
-        kind: semver
-        # Pin to the v4.x.x line to match the node-driver-registrar version
-        # pinned by the vSphere CSI driver manifest. The hardened repo also
-        # publishes a newer v6. line, so an unconstrained ">=0.0.0-0" filter
-        # drifts prime ahead of mirrored.
-        pattern: '>=4.0.0-0 <4.99.0-0'
-
-  csiSnapshotterPrime:
-    name: Get latest hardened CSI snapshotter tag
-    kind: dockerimage
-    spec:
-      image: '{{ .images.primeRegistryRepo }}/hardened-csi-snapshotter'
-      tagfilter: '^{{ source "csiSnapshotterVersion" }}-build[0-9]+$'
-      versionfilter:
-        kind: semver
-        pattern: ">=0.0.0-0"
-
-  nodeDriverRegistrarPrime:
-    name: Get latest hardened CSI node-driver-registrar tag
-    kind: dockerimage
-    spec:
-      image: '{{ .images.primeRegistryRepo }}/hardened-csi-node-driver-registrar'
-      tagfilter: '^{{ source "nodeDriverRegistrarVersion" }}-build[0-9]+$'
-      versionfilter:
-        kind: semver
-        pattern: ">=0.0.0-0"
+        printf '%s-rancher%s\n' "$chart_driver_version" "$((chart_revision + 1))"
 
 targets:
-  csiPrimeChartVersion:
-    name: Update CSI chart version for Prime image changes
+  csiChartVersion:
+    name: Update CSI chart version
     kind: yaml
     scmid: default
     sourceid: csiChartVersion
     spec:
       file: charts/rancher-vsphere-csi/Chart.yaml
-      key: version
+      key: $.version
 
-  csiDriverPrimeTag:
-    name: Update CSI driver primeTag values
+  csiAppVersion:
+    name: Update CSI application version
     kind: yaml
     scmid: default
-    sourceid: csiDriverPrime
+    sourceid: upstreamRelease
+    dependson:
+      - csiChartVersion
+    transformers:
+      - trimprefix: v
+    spec:
+      file: charts/rancher-vsphere-csi/Chart.yaml
+      key: $.appVersion
+
+  csiManifestComment:
+    name: Update the upstream manifest reference
+    kind: file
+    scmid: default
+    sourceid: upstreamRelease
+    dependson:
+      - csiChartVersion
     spec:
       file: charts/rancher-vsphere-csi/values.yaml
+      matchpattern: '(?m)^# https://github\.com/kubernetes-sigs/vsphere-csi-driver/blob/v[0-9]+\.[0-9]+\.[0-9]+/manifests/vanilla/vsphere-csi-driver\.yaml$'
+      replacepattern: '# https://github.com/kubernetes-sigs/vsphere-csi-driver/blob/{{ source "upstreamRelease" }}/manifests/vanilla/vsphere-csi-driver.yaml'
+
+{{- range $image := $images }}
+  {{ $image.id }}Tag:
+    name: Update {{ $image.id }} image tags
+    kind: yaml
+    scmid: default
+    sourceid: {{ $image.id }}Version
+    dependson:
+      - csiChartVersion
+    spec:
+      file: charts/rancher-vsphere-csi/values.yaml
+      engine: yamlpath
       keys:
-        - csiController.image.primeTag
-        - csiNode.image.primeTag
+{{- range $image.keys }}
+        - {{ . }}
+{{- end }}
 
-  vsphereSyncerPrimeTag:
-    name: Update vSphere syncer primeTag
+  {{ $image.id }}PrimeTag:
+    name: Update {{ $image.id }} Prime image tags
     kind: yaml
     scmid: default
-    sourceid: vsphereSyncerPrime
+    sourceid: {{ $image.id }}Prime
+    dependson:
+      - csiChartVersion
     spec:
       file: charts/rancher-vsphere-csi/values.yaml
-      key: csiController.image.vsphereSyncer.primeTag
-
-  csiAttacherPrimeTag:
-    name: Update CSI attacher primeTag
-    kind: yaml
-    scmid: default
-    sourceid: csiAttacherPrime
-    spec:
-      file: charts/rancher-vsphere-csi/values.yaml
-      key: csiController.image.csiAttacher.primeTag
-
-  csiResizerPrimeTag:
-    name: Update CSI resizer primeTag
-    kind: yaml
-    scmid: default
-    sourceid: csiResizerPrime
-    spec:
-      file: charts/rancher-vsphere-csi/values.yaml
-      key: csiController.image.csiResizer.primeTag
-
-  livenessProbePrimeTag:
-    name: Update liveness probe primeTag values
-    kind: yaml
-    scmid: default
-    sourceid: livenessProbePrime
-    spec:
-      file: charts/rancher-vsphere-csi/values.yaml
+      engine: yamlpath
       keys:
-        - csiController.image.livenessProbe.primeTag
-        - csiNode.image.livenessProbe.primeTag
+{{- range $image.primeKeys }}
+        - {{ . }}
+{{- end }}
 
-  csiProvisionerPrimeTag:
-    name: Update CSI provisioner primeTag
-    kind: yaml
-    scmid: default
-    sourceid: csiProvisionerPrime
-    spec:
-      file: charts/rancher-vsphere-csi/values.yaml
-      key: csiController.image.csiProvisioner.primeTag
-
-  csiSnapshotterPrimeTag:
-    name: Update CSI snapshotter primeTag
-    kind: yaml
-    scmid: default
-    sourceid: csiSnapshotterPrime
-    spec:
-      file: charts/rancher-vsphere-csi/values.yaml
-      key: csiController.image.csiSnapshotter.primeTag
-
-  nodeDriverRegistrarPrimeTag:
-    name: Update node-driver-registrar primeTag
-    kind: yaml
-    scmid: default
-    sourceid: nodeDriverRegistrarPrime
-    spec:
-      file: charts/rancher-vsphere-csi/values.yaml
-      key: csiNode.image.nodeDriverRegistrar.primeTag
-
-  csiNodeDriverRegistrarPrimeTagTest:
-    name: Update CSI node-driver-registrar prime tags in tests
+{{- range $block := $image.testBlocks }}
+  {{ $image.id }}{{ $block }}TagTest:
+    name: Update default {{ $image.id }} {{ $block }} image in tests
     kind: file
     scmid: default
-    sourceid: nodeDriverRegistrarPrime
+    sourceid: {{ $image.id }}Version
+    dependson:
+      - csiChartVersion
     spec:
       file: tests/unit/csi_template_test.go
-      matchpattern: 'registry.rancher.com/rancher/hardened-csi-node-driver-registrar:[^"]+'
-      replacepattern: 'registry.rancher.com/rancher/hardened-csi-node-driver-registrar:{{ source "nodeDriverRegistrarPrime" }}'
-
-  csiDriverPrimeTagTest:
-    name: Update CSI driver prime tags in tests
+      matchpattern: '(?s)(var csiDefault{{ $block }}Images = \[\]string\{[^}]*?rancher/mirrored-{{ $image.testRepo }}:)v[0-9]+\.[0-9]+\.[0-9]+'
+      replacepattern: '${1}{{ source (printf "%sVersion" $image.id) }}'
+{{- end }}
+{{- if $image.testRepo }}
+  {{ $image.id }}PrimeTagTest:
+    name: Update {{ $image.id }} Prime images in tests
     kind: file
     scmid: default
-    sourceid: csiDriverPrime
+    sourceid: {{ $image.id }}Prime
+    dependson:
+      - csiChartVersion
     spec:
       file: tests/unit/csi_template_test.go
-      matchpattern: 'registry.rancher.com/rancher/hardened-vsphere-csi-driver:[^"]+'
-      replacepattern: 'registry.rancher.com/rancher/hardened-vsphere-csi-driver:{{ source "csiDriverPrime" }}'
-
-  csiLivenessProbePrimeTagTest:
-    name: Update CSI livenessprobe prime tags in tests
-    kind: file
-    scmid: default
-    sourceid: livenessProbePrime
-    spec:
-      file: tests/unit/csi_template_test.go
-      matchpattern: 'registry.rancher.com/rancher/hardened-livenessprobe:[^"]+'
-      replacepattern: 'registry.rancher.com/rancher/hardened-livenessprobe:{{ source "livenessProbePrime" }}'
-
-  csiAttacherPrimeTagTest:
-    name: Update CSI attacher prime tags in tests
-    kind: file
-    scmid: default
-    sourceid: csiAttacherPrime
-    spec:
-      file: tests/unit/csi_template_test.go
-      matchpattern: 'registry.rancher.com/rancher/hardened-csi-attacher:[^"]+'
-      replacepattern: 'registry.rancher.com/rancher/hardened-csi-attacher:{{ source "csiAttacherPrime" }}'
-
-  csiSyncerPrimeTagTest:
-    name: Update CSI syncer prime tags in tests
-    kind: file
-    scmid: default
-    sourceid: vsphereSyncerPrime
-    spec:
-      file: tests/unit/csi_template_test.go
-      matchpattern: 'registry.rancher.com/rancher/hardened-vsphere-csi-syncer:[^"]+'
-      replacepattern: 'registry.rancher.com/rancher/hardened-vsphere-csi-syncer:{{ source "vsphereSyncerPrime" }}'
-
-  csiProvisionerPrimeTagTest:
-    name: Update CSI provisioner prime tags in tests
-    kind: file
-    scmid: default
-    sourceid: csiProvisionerPrime
-    spec:
-      file: tests/unit/csi_template_test.go
-      matchpattern: 'registry.rancher.com/rancher/hardened-csi-provisioner:[^"]+'
-      replacepattern: 'registry.rancher.com/rancher/hardened-csi-provisioner:{{ source "csiProvisionerPrime" }}'
+      matchpattern: 'registry.rancher.com/rancher/hardened-{{ $image.prime }}:[^"]+'
+      replacepattern: 'registry.rancher.com/rancher/hardened-{{ $image.prime }}:{{ source (printf "%sPrime" $image.id) }}'
+{{- end }}
+{{- end }}
 
 scms:
   default:
@@ -353,11 +217,11 @@ scms:
       branch: '{{ .github.branch }}'
       commitmessage:
         squash: true
-        body: Update Rancher vSphere CSI Prime image tags.
+        body: Update Rancher vSphere CSI image tags.
 
 actions:
   default:
-    title: '[updatecli] Bump Rancher vSphere CSI Prime image tags'
+    title: '[updatecli] Bump Rancher vSphere CSI images'
     kind: github/pullrequest
     scmid: default
     spec:
@@ -365,15 +229,11 @@ actions:
         strategy: manual
       mergemethod: squash
       description: |
-        This automated PR updates Rancher Prime image tags in the vSphere CSI chart.
+        This automated PR updates the default vSphere CSI image tags from the upstream release and the latest available Prime image tags.
+        Review upstream manifest changes and ensure mirrored images are available before merging.
 
-        Updated sources:
-        - hardened-vsphere-csi-driver: {{ source "csiDriverPrime" }}
-        - rancher-vsphere-csi chart version: {{ source "csiChartVersion" }}
-        - hardened-csi-attacher: {{ source "csiAttacherPrime" }}
-        - hardened-csi-resizer: {{ source "csiResizerPrime" }}
-        - hardened-livenessprobe: {{ source "livenessProbePrime" }}
-        - hardened-vsphere-csi-syncer: {{ source "vsphereSyncerPrime" }}
-        - hardened-csi-provisioner: {{ source "csiProvisionerPrime" }}
-        - hardened-csi-snapshotter: {{ source "csiSnapshotterPrime" }}
-        - hardened-csi-node-driver-registrar: {{ source "nodeDriverRegistrarPrime" }}
+        Upstream release: {{ source "upstreamRelease" }}
+        Chart version: {{ source "csiChartVersion" }}
+{{- range $image := $images }}
+        - {{ $image.id }}: {{ source (printf "%sVersion" $image.id) }} (Prime: {{ source (printf "%sPrime" $image.id) }})
+{{- end }}
