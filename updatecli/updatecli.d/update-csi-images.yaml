@@ -38,12 +38,32 @@ sources:
           pattern: 'registry\.k8s\.io/{{ $image.upstream }}:(v[0-9]+\.[0-9]+\.[0-9]+)'
           captureindex: 1
 
+{{- if ne $image.id "csiSnapshotter" }}
+  {{ $image.id }}Minor:
+    name: Get the upstream {{ $image.id }} major and minor
+    kind: file
+    spec:
+      file: 'https://raw.githubusercontent.com/kubernetes-sigs/vsphere-csi-driver/{{ source "upstreamRelease" }}/manifests/vanilla/vsphere-csi-driver.yaml'
+      matchpattern: 'registry\.k8s\.io/{{ $image.upstream }}:(v[0-9]+\.[0-9]+)\.[0-9]+'
+    transformers:
+      - findsubmatch:
+          pattern: 'registry\.k8s\.io/{{ $image.upstream }}:(v[0-9]+\.[0-9]+)\.[0-9]+'
+          captureindex: 1
+      - replacer:
+          from: '.'
+          to: '[.]'
+{{- end }}
+
   {{ $image.id }}Prime:
     name: Get latest hardened {{ $image.id }} tag
     kind: dockerimage
     spec:
       image: '{{ $.images.primeRegistryRepo }}/hardened-{{ $image.prime }}'
+{{- if eq $image.id "csiSnapshotter" }}
       tagfilter: '^v[0-9]+\.[0-9]+\.[0-9]+-build[0-9]+$'
+{{- else }}
+      tagfilter: '^{{ source (printf "%sMinor" $image.id) }}[.][0-9]+-build[0-9]+$'
+{{- end }}
       versionfilter:
         kind: semver
         pattern: '>=0.0.0-0'
