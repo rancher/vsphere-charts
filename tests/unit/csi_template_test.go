@@ -28,15 +28,15 @@ var csi29_30ControllerImages = []string{
 
 var csiDefaultNodeImages = []string{
 	"rancher/mirrored-sig-storage-csi-node-driver-registrar:v2.14.0",
-	"rancher/mirrored-cloud-provider-vsphere-csi-release-driver:v3.8.0",
+	"rancher/mirrored-cloud-provider-vsphere-csi-release-driver:v3.8.1",
 	"rancher/mirrored-sig-storage-livenessprobe:v2.17.0",
 }
 
 var csiDefaultControllerImages = []string{
 	"rancher/mirrored-sig-storage-csi-attacher:v4.10.0",
-	"rancher/mirrored-cloud-provider-vsphere-csi-release-driver:v3.8.0",
+	"rancher/mirrored-cloud-provider-vsphere-csi-release-driver:v3.8.1",
 	"rancher/mirrored-sig-storage-livenessprobe:v2.17.0",
-	"rancher/mirrored-cloud-provider-vsphere-csi-release-syncer:v3.8.0",
+	"rancher/mirrored-cloud-provider-vsphere-csi-release-syncer:v3.8.1",
 	"rancher/mirrored-sig-storage-csi-provisioner:v4.0.1",
 }
 
@@ -91,7 +91,7 @@ func TestCSITemplateRenderedNodeDaemonsetPrimeAndWindows(t *testing.T) {
 	}
 	expectedImages := []string{
 		"registry.rancher.com/rancher/hardened-csi-node-driver-registrar:v2.14.0-build20261126",
-		"registry.rancher.com/rancher/hardened-vsphere-csi-driver:v3.8.0-build20261111",
+		"registry.rancher.com/rancher/hardened-vsphere-csi-driver:v3.8.1-build20261126",
 		"registry.rancher.com/rancher/hardened-livenessprobe:v2.17.0-build20261126",
 	}
 	for _, test := range tests {
@@ -162,9 +162,9 @@ func TestCSITemplateRenderedControllerDeploymentPrime(t *testing.T) {
 	}
 	expectedImages := []string{
 		"registry.rancher.com/rancher/hardened-csi-attacher:v4.10.0-build20261126",
-		"registry.rancher.com/rancher/hardened-vsphere-csi-driver:v3.8.0-build20261111",
+		"registry.rancher.com/rancher/hardened-vsphere-csi-driver:v3.8.1-build20261126",
 		"registry.rancher.com/rancher/hardened-livenessprobe:v2.17.0-build20261126",
-		"registry.rancher.com/rancher/hardened-vsphere-csi-syncer:v3.8.0-build20261111",
+		"registry.rancher.com/rancher/hardened-vsphere-csi-syncer:v3.8.1-build20261126",
 		"registry.rancher.com/rancher/hardened-csi-provisioner:v4.0.1-build20261126",
 	}
 	chartPath, err := filepath.Abs(csiChart)
