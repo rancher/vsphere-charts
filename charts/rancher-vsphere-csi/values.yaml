@@ -27,7 +27,8 @@ vCenter:
       [Labels]
       topology-categories = {{ .Values.vCenter.labels.topologyCategories | quote }}
       {{- end }}
-# Match tags found in the upstream vSphere CSI driver manifest
+# Match tags found in the upstream vSphere CSI driver manifest, except the snapshotter,
+# which uses the latest mirrored release.
 # https://github.com/kubernetes-sigs/vsphere-csi-driver/blob/v3.8.1/manifests/vanilla/vsphere-csi-driver.yaml
 csiController:
   csiResizer:
@@ -125,8 +126,8 @@ csiController:
     csiSnapshotter:
       repository: rancher/mirrored-sig-storage-csi-snapshotter
       primeRepository: rancher/hardened-csi-snapshotter
-      tag: v8.4.0
-      primeTag: v8.7.0-build20261208
+      tag: v8.7.1
+      primeTag: v8.7.1-build20261208
       imagePullPolicy: ""
       additionalArgs: []
       resources: {}
