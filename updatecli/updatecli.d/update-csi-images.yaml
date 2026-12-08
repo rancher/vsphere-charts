@@ -5,7 +5,7 @@
   (dict "id" "livenessProbe" "upstream" "sig-storage/livenessprobe" "prime" "livenessprobe" "keys" (list "$.csiController.image.livenessProbe.tag" "$.csiNode.image.livenessProbe.tag") "primeKeys" (list "$.csiController.image.livenessProbe.primeTag" "$.csiNode.image.livenessProbe.primeTag") "testRepo" "sig-storage-livenessprobe" "testBlocks" (list "Node" "Controller"))
   (dict "id" "vsphereSyncer" "upstream" "csi-vsphere/syncer" "prime" "vsphere-csi-syncer" "keys" (list "$.csiController.image.vsphereSyncer.tag") "primeKeys" (list "$.csiController.image.vsphereSyncer.primeTag") "testRepo" "cloud-provider-vsphere-csi-release-syncer" "testBlocks" (list "Controller"))
   (dict "id" "csiProvisioner" "upstream" "sig-storage/csi-provisioner" "prime" "csi-provisioner" "keys" (list "$.csiController.image.csiProvisioner.tag") "primeKeys" (list "$.csiController.image.csiProvisioner.primeTag") "testRepo" "sig-storage-csi-provisioner" "testBlocks" (list "Controller"))
-  (dict "id" "csiSnapshotter" "upstream" "sig-storage/csi-snapshotter" "prime" "csi-snapshotter" "keys" (list "$.csiController.image.csiSnapshotter.tag") "primeKeys" (list "$.csiController.image.csiSnapshotter.primeTag"))
+  (dict "id" "csiSnapshotter" "upstream" "sig-storage/csi-snapshotter" "prime" "csi-snapshotter" "keys" (list "$.csiController.image.csiSnapshotter.tag") "primeKeys" (list "$.csiController.image.csiSnapshotter.primeTag") "testRepo" "sig-storage-csi-snapshotter")
   (dict "id" "nodeDriverRegistrar" "upstream" "sig-storage/csi-node-driver-registrar" "prime" "csi-node-driver-registrar" "keys" (list "$.csiNode.image.nodeDriverRegistrar.tag") "primeKeys" (list "$.csiNode.image.nodeDriverRegistrar.primeTag") "testRepo" "sig-storage-csi-node-driver-registrar" "testBlocks" (list "Node"))
 }}
 name: "Update Rancher vSphere CSI images"
@@ -28,6 +28,16 @@ sources:
 
 {{- range $image := $images }}
   {{ $image.id }}Version:
+{{- if eq $image.id "csiSnapshotter" }}
+    name: Get latest mirrored {{ $image.id }} tag
+    kind: dockerimage
+    spec:
+      image: 'docker.io/rancher/mirrored-sig-storage-csi-snapshotter'
+      tagfilter: '^v[0-9]+\.[0-9]+\.[0-9]+$'
+      versionfilter:
+        kind: semver
+        pattern: '>=0.0.0'
+{{- else }}
     name: Get {{ $image.id }} tag from the upstream manifest
     kind: file
     spec:
@@ -37,6 +47,7 @@ sources:
       - findsubmatch:
           pattern: 'registry\.k8s\.io/{{ $image.upstream }}:(v[0-9]+\.[0-9]+\.[0-9]+)'
           captureindex: 1
+{{- end }}
 
 {{- if ne $image.id "csiSnapshotter" }}
   {{ $image.id }}Minor:
@@ -76,7 +87,10 @@ sources:
     spec:
       command: |
         set -eu
-        chart_version="$(awk '/^version:/ { print $2; exit }' charts/rancher-vsphere-csi/Chart.yaml)"
+        # Compare against the base branch, not an existing Updatecli PR branch.
+        chart="$(git show 'refs/heads/{{ .github.branch }}:charts/rancher-vsphere-csi/Chart.yaml')"
+        values="$(git show 'refs/heads/{{ .github.branch }}:charts/rancher-vsphere-csi/values.yaml')"
+        chart_version="$(printf '%s\n' "$chart" | awk '/^version:/ { print $2; exit }')"
         chart_driver_version="${chart_version%-rancher*}"
         chart_revision="${chart_version##*-rancher}"
         upstream_version='{{ source "upstreamRelease" }}'
@@ -94,7 +108,7 @@ sources:
           exit 0
         fi
 
-        set -- $(awk '/^versionOverrides:/ { exit } /primeTag:/ { print $2 }' charts/rancher-vsphere-csi/values.yaml)
+        set -- $(printf '%s\n' "$values" | awk '/^versionOverrides:/ { exit } /primeTag:/ { print $2 }')
         if [ "$#" -ne 10 ]; then
           echo "expected 10 CSI Prime image tags, found $#" >&2
           exit 1
@@ -109,7 +123,7 @@ sources:
           [ "$8" = '{{ source "csiDriverPrime" }}' ] && \
           [ "$9" = '{{ source "nodeDriverRegistrarPrime" }}' ] && \
           [ "${10}" = '{{ source "livenessProbePrime" }}' ]; then
-          set -- $(awk '/^versionOverrides:/ { exit } /^[[:space:]]+tag:/ { print $2 }' charts/rancher-vsphere-csi/values.yaml)
+          set -- $(printf '%s\n' "$values" | awk '/^versionOverrides:/ { exit } /^[[:space:]]+tag:/ { print $2 }')
           if [ "$#" -ne 10 ]; then
             echo "expected 10 CSI image tags, found $#" >&2
             exit 1
@@ -249,7 +263,7 @@ actions:
         strategy: manual
       mergemethod: squash
       description: |
-        This automated PR updates the default vSphere CSI image tags from the upstream release and the latest available Prime image tags.
+        This automated PR updates the default vSphere CSI image tags from the upstream release, the latest mirrored snapshotter tag, and the latest available Prime image tags.
         Review upstream manifest changes and ensure mirrored images are available before merging.
 
         Upstream release: {{ source "upstreamRelease" }}
