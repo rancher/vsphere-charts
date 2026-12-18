@@ -65,6 +65,7 @@ func TestCSITemplateRenderedNodeDaemonset(t *testing.T) {
 		{name: "Kubernetes 1.35", kubeVersion: "1.35", expectedImages: csiDefaultNodeImages},
 		{name: "Kubernetes 1.36", kubeVersion: "1.36", expectedImages: csiDefaultNodeImages},
 		{name: "Kubernetes 1.37", kubeVersion: "1.37", expectedImages: csiDefaultNodeImages},
+		{name: "Kubernetes 1.38", kubeVersion: "1.38", expectedImages: csiDefaultNodeImages},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -88,6 +89,8 @@ func TestCSITemplateRenderedNodeDaemonsetPrimeAndWindows(t *testing.T) {
 		{name: "Kubernetes 1.36 Windows", kubeVersion: "1.36", template: "templates/node/windows-daemonset.yaml"},
 		{name: "Kubernetes 1.37 Linux", kubeVersion: "1.37", template: "templates/node/daemonset.yaml"},
 		{name: "Kubernetes 1.37 Windows", kubeVersion: "1.37", template: "templates/node/windows-daemonset.yaml"},
+		{name: "Kubernetes 1.38 Linux", kubeVersion: "1.38", template: "templates/node/daemonset.yaml"},
+		{name: "Kubernetes 1.38 Windows", kubeVersion: "1.38", template: "templates/node/windows-daemonset.yaml"},
 	}
 	expectedImages := []string{
 		"registry.rancher.com/rancher/hardened-csi-node-driver-registrar:v2.14.0-build20261211",
@@ -141,6 +144,7 @@ func TestCSITemplateRenderedControllerDeployment(t *testing.T) {
 		{name: "Kubernetes 1.35", kubeVersion: "1.35", expectedImages: csiDefaultControllerImages},
 		{name: "Kubernetes 1.36", kubeVersion: "1.36", expectedImages: csiDefaultControllerImages},
 		{name: "Kubernetes 1.37", kubeVersion: "1.37", expectedImages: csiDefaultControllerImages},
+		{name: "Kubernetes 1.38", kubeVersion: "1.38", expectedImages: csiDefaultControllerImages},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
